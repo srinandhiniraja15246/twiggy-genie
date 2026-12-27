@@ -3,8 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import axios from "axios";
 import ReactMarkdown from "react-markdown";
 import "./App.css";
-
-const API = "http://localhost:5000/api";
+const API = "https://twiggy-genie-1-ntwv.onrender.com/api";
 
 function App() {
   const [page, setPage] = useState(
