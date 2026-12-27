@@ -9,9 +9,10 @@ import * as z from "zod/v4";
 
 const app = createMcpExpressApp();
 
-const API = "http://127.0.0.1:5000";
-const PORT = 5001;
+const API =
+    process.env.API_BASE_URL || "http://127.0.0.1:5000";
 
+const PORT = Number(process.env.PORT) || 5001;
 // ============================================
 // UNTRUSTED DATA SANITIZATION
 // ============================================
@@ -218,7 +219,7 @@ function createServer(authorization, agentMode = false) {
                                     String(dish.name || "")
                                         .toLowerCase()
                                         .includes(search) &&
-                                    dish.isAvailable === true
+                                    dish.isAvailable !== false
                             );
 
                             if (matchingDishes.length === 0) {
@@ -586,9 +587,10 @@ app.all("/mcp", async (req, res) => {
         }
     }
 });
-
-app.listen(PORT, () => {
+app.listen(PORT, "0.0.0.0", () => {
     console.log(
         `Twiggy Genie MCP server running on port ${PORT}`
     );
 });
+
+
