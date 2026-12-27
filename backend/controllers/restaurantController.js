@@ -1,4 +1,5 @@
 
+import mongoose from "mongoose";
 import Restaurant from "../models/restaurantModel.js";
 import Dish from "../models/dishModel.js";
 
@@ -9,7 +10,7 @@ export const getRestaurants = async (req, res) => {
                 { isActive: true },
                 { isActive: { $exists: false } }
             ]
-        });
+        }).lean();
 
         return res.status(200).json({
             success: true,
@@ -18,7 +19,7 @@ export const getRestaurants = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Get restaurants error:", error.message);
+        console.error("Get restaurants error:", error);
 
         return res.status(500).json({
             success: false,
@@ -29,9 +30,22 @@ export const getRestaurants = async (req, res) => {
 
 export const getRestaurantMenu = async (req, res) => {
     try {
-        const restaurant = await Restaurant.findById(req.params.id);
+        const requestedId = req.params.id;
 
-        if (!restaurant || !restaurant.isActive) {
+        // Find restaurant using dataset ID or MongoDB ObjectId.
+        let restaurant;
+
+        if (mongoose.Types.ObjectId.isValid(requestedId)) {
+            restaurant = await Restaurant.collection.findOne({
+                _id: new mongoose.Types.ObjectId(requestedId)
+            });
+        } else {
+            restaurant = await Restaurant.collection.findOne({
+                id: requestedId
+            });
+        }
+
+        if (!restaurant || restaurant.isActive === false) {
             return res.status(404).json({
                 success: false,
                 message: "Restaurant not found"
@@ -80,10 +94,12 @@ export const getRestaurantMenu = async (req, res) => {
             }
         }
 
-        const dishes = await Dish.find({
-            restaurant: restaurant._id,
-            isAvailable: true
-        });
+        // Imported Atlas documents use restaurant_id: "R001".
+        const datasetRestaurantId = restaurant.id;
+
+        const dishes = await Dish.collection.find({
+            restaurant_id: datasetRestaurantId
+        }).toArray();
 
         let filteredDishes = dishes;
 
@@ -112,20 +128,16 @@ export const getRestaurantMenu = async (req, res) => {
         // Vegetarian / non-vegetarian / egg filtering
         if (vegType) {
             filteredDishes = filteredDishes.filter(
-                (dish) => dish.veg_type === vegType.toLowerCase()
+                (dish) =>
+                    String(dish.veg_type).toLowerCase() ===
+                    vegType.toLowerCase()
             );
         }
 
         // Jain-friendly filtering
-        if (jainFriendly === "true") {
+        if (jainFriendly !== undefined) {
             filteredDishes = filteredDishes.filter(
-                (dish) => dish.jain_friendly === true
-            );
-        }
-
-        if (jainFriendly === "false") {
-            filteredDishes = filteredDishes.filter(
-                (dish) => dish.jain_friendly === false
+                (dish) => dish.jain_friendly === (jainFriendly === "true")
             );
         }
 
@@ -133,8 +145,8 @@ export const getRestaurantMenu = async (req, res) => {
         if (budget !== undefined) {
             filteredDishes = filteredDishes.filter(
                 (dish) =>
-                    Number.isFinite(dish.price) &&
-                    dish.price <= budget
+                    Number.isFinite(Number(dish.price)) &&
+                    Number(dish.price) <= budget
             );
         }
 
@@ -142,23 +154,23 @@ export const getRestaurantMenu = async (req, res) => {
             success: true,
             restaurant,
             count: filteredDishes.length,
-
             filters: {
                 excludeAllergens: allergensToExclude,
                 vegType: vegType || null,
                 jainFriendly: jainFriendly ?? null,
                 maxPrice: budget ?? null
             },
-
             dishes: filteredDishes
         });
 
     } catch (error) {
-        console.error("Restaurant menu error:", error.message);
+        console.error("Restaurant menu error:", error);
 
         return res.status(500).json({
             success: false,
-            message: "Unable to retrieve restaurant menu."
+            message: "Unable to retrieve restaurant menu.",
+            error: error.message
         });
     }
 };
+

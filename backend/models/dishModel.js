@@ -7,9 +7,11 @@ const dishSchema = new mongoose.Schema(
             type: String,
             required: true
         },
-        restaurant: {
+        id: {
+            type: String
+        },
+        restaurant_id: {
             type: String,
-            ref: "Restaurant",
             required: true
         },
         name: {
@@ -26,10 +28,10 @@ const dishSchema = new mongoose.Schema(
             type: Boolean,
             default: false
         },
-       spice_level: {
-         type: Number,
-         min: 0,
-         max: 5
+        spice_level: {
+            type: Number,
+            min: 0,
+            max: 5
         },
         allergens: {
             type: [String],
@@ -53,5 +55,6 @@ const dishSchema = new mongoose.Schema(
 const Dish = mongoose.model("Dish", dishSchema);
 
 export default Dish;
+
 
 
