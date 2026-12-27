@@ -5,7 +5,10 @@ import Dish from "../models/dishModel.js";
 export const getRestaurants = async (req, res) => {
     try {
         const restaurants = await Restaurant.find({
-            isActive: true
+            $or: [
+                { isActive: true },
+                { isActive: { $exists: false } }
+            ]
         });
 
         return res.status(200).json({
@@ -15,6 +18,8 @@ export const getRestaurants = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Get restaurants error:", error.message);
+
         return res.status(500).json({
             success: false,
             message: error.message
@@ -40,7 +45,6 @@ export const getRestaurantMenu = async (req, res) => {
             maxPrice
         } = req.query;
 
-        // Validate vegetarian category.
         const validTypes = ["veg", "nonveg", "egg"];
 
         if (
@@ -53,7 +57,6 @@ export const getRestaurantMenu = async (req, res) => {
             });
         }
 
-        // Validate Jain-friendly filter.
         if (
             jainFriendly !== undefined &&
             !["true", "false"].includes(jainFriendly.toLowerCase())
@@ -64,7 +67,6 @@ export const getRestaurantMenu = async (req, res) => {
             });
         }
 
-        // Validate maximum price.
         let budget;
 
         if (maxPrice !== undefined) {
@@ -78,7 +80,6 @@ export const getRestaurantMenu = async (req, res) => {
             }
         }
 
-        // Get available dishes.
         const dishes = await Dish.find({
             restaurant: restaurant._id,
             isAvailable: true
@@ -86,7 +87,7 @@ export const getRestaurantMenu = async (req, res) => {
 
         let filteredDishes = dishes;
 
-        // 1. Allergen filtering.
+        // Allergen filtering
         const allergensToExclude = String(excludeAllergens || "")
             .split(",")
             .map((item) => item.trim().toLowerCase())
@@ -94,7 +95,6 @@ export const getRestaurantMenu = async (req, res) => {
 
         if (allergensToExclude.length > 0) {
             filteredDishes = filteredDishes.filter((dish) => {
-                // Exclude dishes with missing allergen information.
                 if (!Array.isArray(dish.allergens)) {
                     return false;
                 }
@@ -109,14 +109,14 @@ export const getRestaurantMenu = async (req, res) => {
             });
         }
 
-        // 2. Vegetarian / non-vegetarian / egg filtering.
+        // Vegetarian / non-vegetarian / egg filtering
         if (vegType) {
             filteredDishes = filteredDishes.filter(
                 (dish) => dish.veg_type === vegType.toLowerCase()
             );
         }
 
-        // 3. Jain-friendly filtering.
+        // Jain-friendly filtering
         if (jainFriendly === "true") {
             filteredDishes = filteredDishes.filter(
                 (dish) => dish.jain_friendly === true
@@ -129,7 +129,7 @@ export const getRestaurantMenu = async (req, res) => {
             );
         }
 
-        // 4. Maximum dish price filtering.
+        // Maximum price filtering
         if (budget !== undefined) {
             filteredDishes = filteredDishes.filter(
                 (dish) =>
